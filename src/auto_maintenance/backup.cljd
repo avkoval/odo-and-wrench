@@ -22,9 +22,11 @@
   (let [dir (io/Directory (str @photos/!docs-dir "/photos"))]
     (if-not (await (.exists dir))
       []
-      (vec (for [^io/FileSystemEntity f (await (.toList (.list dir .recursive true)))
-                 :when (dart/is? f io/File)]
-             [(subs (.-path f) (inc (count @photos/!docs-dir))) f])))))
+      ;; await outside `for`: inside, it would make for's lazy body async and hand `for` a Future
+      (let [entries (await (.toList (.list dir .recursive true)))]
+        (vec (for [^io/FileSystemEntity f entries
+                   :when (dart/is? f io/File)]
+               [(subs (.-path f) (inc (count @photos/!docs-dir))) f]))))))
 
 (defn export!
   "Writes the backup zip to the temporary folder and opens the share sheet; returns the file name."

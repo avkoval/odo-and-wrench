@@ -33,7 +33,9 @@ android {
     }
 
     // Release signing: a keystore given by environment variables (CI: from GitHub secrets, see
-    // .github/workflows/android.yml); without them the debug key, as for local builds.
+    // .github/workflows/android.yml; locally: bb, from ~/.android/odo-and-wrench-release.properties); without them the
+    // debug key. Debug builds use the same key when it is given, so bb dev, bb install-release and released APKs
+    // install over each other and keep the app's data (Android refuses an update signed with another key).
     val releaseKeystore = System.getenv("ANDROID_KEYSTORE_PATH")
     signingConfigs {
         if (releaseKeystore != null) {
@@ -50,6 +52,9 @@ android {
         release {
             signingConfig = signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+        debug {
+            if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
         }
     }
 
