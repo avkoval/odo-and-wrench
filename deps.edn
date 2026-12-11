@@ -1,8 +1,9 @@
 {:paths ["src"]
+ ;; ClojureDart 0.9.20261002 plus the ChunkedCons -chunked-next fix (see 20261210-garage-grey-issue.org); back to
+ ;; tensegritics/ClojureDart once the fix is released upstream
  :deps {tensegritics/clojuredart
-        {:git/url "https://github.com/tensegritics/ClojureDart.git"
-         :tag "0.9.20261002"
-         :sha "247b3c2c5f2af8378e49a8f1271fb4e45e4a6982"}}
+        {:git/url "https://github.com/avkoval/ClojureDart.git"
+         :sha "e10be8034085e9e0460f3b6b381b6cad781bc6c2"}}
  :aliases {:cljd {:main-opts ["-m" "cljd.build"]}
            :test {:extra-paths ["test"]}}
  :cljd/opts {:kind :flutter

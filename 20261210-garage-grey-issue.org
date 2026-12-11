@@ -1,0 +1,44 @@
+#+title: Garage page grey on the phone: ClojureDart `for` adds a trailing nil past one chunk
+
+* Status
+Fixed in the app by depending on a ClojureDart fork with the fix
+([[file:deps.edn][deps.edn]]: =avkoval/ClojureDart= =e10be80= = 0.9.20261002 + the fix). Still open: switch back to
+=tensegritics/ClojureDart= once [[https://github.com/Tensegritics/ClojureDart/pull/391][ClojureDart#391]] is merged and
+released.
+
+* Symptom
+On 2026-12-10, right after a 14-item schedule template was applied to one car, the
+phone showed a grey page with no buttons; restarting the app or the phone did not help.
+#+begin_example
+type 'Null' is not a subtype of type 'num' in type cast
+#0 max-key vararg      cljd/core.cljd:8087  (let [^num kx (k x) ^num ky (k y)
+#3 mileage             auto_maintenance/domain/views.cljd:74  (let [top (apply max-key :km rs)]
+#4 garage              auto_maintenance/domain/views.cljd:140
+#+end_example
+With =mileage= made tolerant the garage drew a third, empty car, and logcat showed
+=mileage: readings without km [{:km nil, :at nil} {:km nil, :at nil}]=. The stored events were all correct.
+
+* Cause
+The template added 14 events and the log went from 19 to 33 — past one 32-element chunk. ClojureDart's
+=ChunkedCons/-chunked-next= returns =more= without =-seq=; after the last chunk of =filter= / =map= over a vector,
+=more= is an empty lazy seq, so the chunked branch of =for= hands a non-nil empty seq to its iterator, which conses
+=(first ())= = nil:
+#+begin_src clojure
+(vec (for [x (filter even? (vec (range 40)))] x)) ;=> [0 2 ... 38 nil]
+#+end_src
+In the app every =for= over a =filter=ed log (=of-type=, =diary-entries=, =car-events=) gained a nil element: an empty
+car in =garage=, ={:km nil :at nil}= readings in =readings= (=max-key= then failed).
+
+* Fix
+=(-chunked-next [coll] (when-not (nil? more) (-seq more)))=, as Clojure's =chunkedMore().seq()=.
+- Upstream: [[https://github.com/Tensegritics/ClojureDart/pull/391][ClojureDart#391]] (branch =fix-chunked-cons-next=
+  off upstream main, with a test in =test_clojure/for.cljd=).
+- App pin: branch =odo-and-wrench-0.9.20261002= of https://github.com/avkoval/ClojureDart (the same commit
+  cherry-picked onto =247b3c2=).
+- Regression tests: [[file:test/auto_maintenance/views_test.cljd][views_test.cljd]] =for-over-filter-past-one-chunk=
+  (fails with the unpatched ClojureDart: =garage= returns 3 cars).
+
+* Done when
+ClojureDart#391 (or an equivalent fix) is in a release; [[file:deps.edn][deps.edn]] and
+[[file:docs/developer-guide.md][developer-guide.md]] point back at =tensegritics/ClojureDart=; =bb test= is green; this
+file is deleted.

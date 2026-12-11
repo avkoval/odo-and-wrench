@@ -81,7 +81,7 @@ so you can run the tests while `bb dev` holds the root lock and keep generated t
 
 | Tool | Version | Note |
 |---|---|---|
-| ClojureDart | 0.9.20261002 | [deps.edn](../deps.edn) |
+| ClojureDart | 0.9.20261002 + `for` fix, from the [avkoval/ClojureDart](https://github.com/avkoval/ClojureDart) fork | [deps.edn](../deps.edn); back to upstream once ClojureDart#391 is released ([issue](../20261210-garage-grey-issue.org)) |
 | Flutter | **3.47.9** in `~/sdk/flutter-3.47.9` | 3.50 hangs the compiler (ClojureDart#389); `bb` puts it first on `PATH` |
 | Android SDK | platform 36 | `~/Android/Sdk`, `ANDROID_HOME` set by `bb` |
 | Clojure CLI, JDK 21, Babashka | | `bb tasks` lists all tasks |

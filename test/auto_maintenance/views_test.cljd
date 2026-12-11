@@ -1,0 +1,47 @@
+(ns auto-maintenance.views-test
+  (:require [cljd.test :refer [deftest is]]
+            [cljd.edn :as edn]
+            [auto-maintenance.domain.views :as v]))
+
+(def log
+  "Two cars: car-a with two readings (one a receipt entry with many keys), car-b with three, plus a setting and
+  schedule items."
+  [{:type :car/registered :car "car-a" :name "Car A" :plate "AA0000AA" :make "Make" :model "A" :year 2011}
+   {:type :odometer/recorded :car "car-a" :at "2026-01-10" :reading "O-0001" :km 120000 :source "manual"}
+   {:type :maintenance/performed :car "car-a" :at "2026-01-05" :entry "M-0001" :km 119990 :items [] :extra []
+    :source "receipt" :category "repair" :cost "100.00" :currency "UAH" :order_no "1" :place "Garage"
+    :parts [{:name "Part" :qty 1 :unit "pc" :price "60.00" :sum "60.00"}]
+    :labor [{:name "Work" :qty 0.5 :unit "h" :price "80.00" :sum "40.00"}]}
+   {:type :car/registered :car "car-b" :name "Car B" :plate "BB0000BB" :make "Make" :model "B" :year 2008}
+   {:type :odometer/recorded :car "car-b" :at "2026-01-10" :reading "O-0002" :km 200000 :source "photo"
+    :photo "photos/car-b/O-0002.jpg"}
+   {:type :schedule/item-defined :car "car-b" :item "oil" :title "Oil" :every_km 10000 :every_months 12}
+   {:type :maintenance/performed :car "car-b" :at "2025-06-01" :entry "M-0002" :km 195000 :items ["oil"] :extra []}
+   {:type :maintenance/performed :car "car-b" :at "2026-01-10" :entry "M-0003" :km 200000 :items [] :extra ["tyres"]
+    :category "service" :cost "50.00" :currency "UAH" :place "Shop" :note "tyres"}
+   {:type :settings/language-chosen :language "uk"}
+   {:type :schedule/item-defined :car "car-a" :item "coolant" :title "Coolant" :every_km 100000 :every_months 48
+    :template "t" :version 1}])
+
+(defn- garage-km [events] (mapv :km (:cars (v/garage events {:today "2026-02-01"}))))
+
+(deftest mileage-with-three-readings
+  (is (= 200000 (:km (v/mileage (filter #(= "car-b" (:car %)) log) nil)))))
+
+(deftest garage-of-the-log
+  (is (= [120000 200000] (garage-km log))))
+
+(deftest garage-of-the-log-read-back-from-the-store
+  ;; the store keeps events as EDN text (pr-str / edn/read-string)
+  (let [read-back (mapv #(edn/read-string (pr-str %)) log)]
+    (is (= (mapv :km log) (mapv :km read-back)))
+    (is (= [120000 200000] (garage-km read-back)))))
+
+(deftest for-over-filter-past-one-chunk
+  ;; on 2026-12-10 the phone log passed 32 events (one chunk) and ClojureDart's `for` over a chunked lazy seq added a
+  ;; trailing nil: an empty car in the garage, a reading without km — 20261210-garage-grey-issue.org
+  (is (= (vec (range 0 40 2)) (vec (for [x (filter even? (vec (range 40)))] x))))
+  (let [padded (into log (repeat 30 {:type :issue/withdrawn :car "car-a" :issue "I-0001" :reason "x"}))]
+    (is (< 32 (count padded)))
+    (is (= 2 (count (:cars (v/garage padded {:today "2026-02-01"})))))
+    (is (= [120000 200000] (garage-km padded)))))
